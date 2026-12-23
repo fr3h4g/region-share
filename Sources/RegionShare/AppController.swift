@@ -68,7 +68,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
             add("Stop Sharing", #selector(stopSharing), to: menu, shortcut: Settings.shortcuts[Command.toggleSharing.rawValue])
             add(session.isPaused ? "Resume" : "Pause (Freeze Picture)", #selector(togglePause), to: menu, shortcut: Settings.shortcuts[Command.togglePause.rawValue])
         }
-        add("Choose Region…", #selector(chooseRegion), to: menu, shortcut: Settings.shortcuts[Command.chooseRegion.rawValue]).isEnabled = session.state != .starting
+        add("Choose Region…", #selector(chooseRegion), to: menu, shortcut: Settings.shortcuts[Command.chooseRegion.rawValue]).isEnabled = canChangeRegion
+        add("Lock Region While Sharing", #selector(toggleLock), to: menu).state = Settings.lockRegion ? .on : .off
         add("Saved Regions", nil, to: menu).submenu = savedRegionsMenu()
         if let region = session.region {
             add("Region: \(Int(region.rect.width)) × \(Int(region.rect.height))", nil, to: menu).isEnabled = false
@@ -93,7 +94,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 item.isEnabled = false
                 item.toolTip = "The display this region is on is not connected."
             } else {
-                item.isEnabled = session.state != .starting
+                item.isEnabled = canChangeRegion
             }
         }
         if !saved.isEmpty { menu.addItem(.separator()) }
@@ -122,6 +123,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     // MARK: Actions
+
+    private var canChangeRegion: Bool { session.state != .starting && !session.isRegionLocked }
+
+    @objc private func toggleLock() {
+        Settings.lockRegion.toggle()
+        session.refresh()
+    }
 
     private func registerShortcuts() {
         var bindings: [Shortcut: HotKeys.Action] = [:]
@@ -169,7 +177,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func stopSharing() { session.stop() }
 
     @objc private func chooseRegion() {
-        guard session.state != .starting, hasPermission() else { return }
+        guard canChangeRegion else { return NSSound.beep() }
+        guard hasPermission() else { return }
         let aspect = Settings.lockAspect ? Settings.outputSize.width / Settings.outputSize.height : nil
         picker.pick(excluding: session.displayID, aspect: aspect) { [weak self] region in
             guard let self, let region else { return }
@@ -180,8 +189,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Switches a running share to the region, or starts sharing it.
     private func useSavedRegion(named name: String) {
-        guard session.state != .starting,
-              var region = Settings.savedRegions.first(where: { $0.name == name })?.region,
+        guard canChangeRegion else { return NSSound.beep() }
+        guard var region = Settings.savedRegions.first(where: { $0.name == name })?.region,
               let screen = region.screen, hasPermission() else { return }
         region.fit(in: screen.frame.size)
         session.setRegion(region)

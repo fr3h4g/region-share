@@ -161,7 +161,7 @@ struct SettingsView: View {
                 .tabItem { Label("Saved Regions", systemImage: "rectangle.dashed") }.tag(Tab.regions)
         }
         .padding(.top, 12)
-        .frame(width: 520, height: 490)
+        .frame(width: 520, height: 525)
         .onChange(of: tab) { model.stopRecording() }
     }
 }
@@ -172,6 +172,7 @@ private struct GeneralSettings: View {
     @AppStorage("outputHeight") private var outputHeight = 1080
     @AppStorage("frameRate") private var frameRate = 60
     @AppStorage("lockAspect") private var lockAspect = true
+    @AppStorage("lockRegion") private var lockRegion = false
     @AppStorage("showsCursor") private var showsCursor = true
     @AppStorage("showsFrame") private var showsFrame = true
 
@@ -206,6 +207,8 @@ private struct GeneralSettings: View {
             Section("On your screen") {
                 Toggle("Show the region outline and handles", isOn: $showsFrame)
                     .onChange(of: showsFrame) { model.onSharingChange() }
+                Toggle("Lock the region while sharing", isOn: $lockRegion)
+                    .onChange(of: lockRegion) { model.onSharingChange() }
                 Toggle("Keep regions at 16:9 to fill the viewers’ screen", isOn: $lockAspect)
             }
         }

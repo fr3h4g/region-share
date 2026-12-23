@@ -22,7 +22,8 @@ Requires macOS 14 and Xcode.
    (some versions only number the screens; look for the preview showing your region).
 
 Drag the red tab to move the region and the red corner to resize it, also while sharing.
-Viewers do not see the outline. Stop sharing or quit to remove the virtual monitor.
+**Lock Region While Sharing** removes the handles and blocks every other way to change the region
+until you unlock it or stop sharing. Viewers do not see the outline. Stop sharing or quit to remove the virtual monitor.
 
 To reuse a region, choose **Saved Regions › Save Current Region…** and name it. Picking a saved
 region switches to it, or starts sharing it if nothing is shared. Regions belong to one display

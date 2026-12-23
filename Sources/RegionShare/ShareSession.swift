@@ -13,6 +13,8 @@ final class ShareSession {
     var onError: ((Error) -> Void)?
 
     var displayID: CGDirectDisplayID? { display?.id }
+    /// True while sharing with the lock on. A region can always be chosen before sharing starts.
+    var isRegionLocked: Bool { state != .idle && Settings.lockRegion }
 
     private var display: VirtualDisplay?
     private let capture = RegionCapture()
@@ -137,6 +139,7 @@ final class ShareSession {
     }
 
     private func moveRegion(to rect: CGRect) {
+        guard !isRegionLocked else { return }
         // Follow the pointer onto another screen.
         let pointer = NSEvent.mouseLocation
         let screen = NSScreen.screens.first { $0.displayID != displayID && $0.frame.contains(pointer) } ?? region?.screen
@@ -145,7 +148,7 @@ final class ShareSession {
     }
 
     private func resizeRegion(to rect: CGRect) {
-        guard let screen = region?.screen else { return }
+        guard !isRegionLocked, let screen = region?.screen else { return }
         var width = min(rect.width, screen.frame.maxX - rect.minX)
         var height = min(rect.height, rect.maxY - screen.frame.minY)
         if Settings.lockAspect {
@@ -164,7 +167,7 @@ final class ShareSession {
 
     private func updateFrame() {
         if Settings.showsFrame, let region, let screen = region.screen {
-            frame.show(around: region.cocoaRect(on: screen), on: screen)
+            frame.show(around: region.cocoaRect(on: screen), on: screen, showsHandles: !isRegionLocked)
         } else {
             frame.hide()
         }

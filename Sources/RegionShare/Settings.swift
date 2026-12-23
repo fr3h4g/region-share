@@ -11,7 +11,7 @@ enum Settings {
 
     static func registerDefaults() {
         defaults.register(defaults: ["outputHeight": 1080, "lockAspect": true, "showsCursor": true, "showsFrame": true,
-                                     "frameRate": 60, "startOnLaunch": false])
+                                     "frameRate": 60, "startOnLaunch": false, "lockRegion": false])
     }
 
     static var region: Region? {
@@ -56,6 +56,11 @@ enum Settings {
     static var outputSize: CGSize {
         let height = defaults.integer(forKey: "outputHeight")
         return outputSizes.first { Int($0.height) == height } ?? outputSizes[1]
+    }
+
+    static var lockRegion: Bool {
+        get { defaults.bool(forKey: "lockRegion") }
+        set { defaults.set(newValue, forKey: "lockRegion") }
     }
 
     static var lockAspect: Bool { defaults.bool(forKey: "lockAspect") }

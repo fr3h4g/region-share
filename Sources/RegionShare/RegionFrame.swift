@@ -1,7 +1,7 @@
 import AppKit
 
 /// Outlines the shared region. The outline lets clicks through; the tab moves the region
-/// and the corner resizes it. None of it is visible to the people watching.
+/// and the corner resizes it, unless the region is locked. None of it is visible to the people watching.
 @MainActor
 final class RegionFrame {
     private static let border: CGFloat = 3
@@ -45,7 +45,7 @@ final class RegionFrame {
             })
     }
 
-    func show(around rect: CGRect, on screen: NSScreen) {
+    func show(around rect: CGRect, on screen: NSScreen, showsHandles: Bool) {
         self.rect = rect
         outline.setFrame(rect.insetBy(dx: -Self.border, dy: -Self.border), display: true)
 
@@ -56,7 +56,10 @@ final class RegionFrame {
                             size: Self.tabSize), display: true)
         corner.setFrame(CGRect(origin: CGPoint(x: rect.maxX - Self.cornerSize.width, y: rect.minY),
                                size: Self.cornerSize), display: true)
-        [outline, tab, corner].forEach { $0.orderFrontRegardless() }
+        outline.orderFrontRegardless()
+        for handle in [tab, corner] {
+            if showsHandles { handle.orderFrontRegardless() } else { handle.orderOut(nil) }
+        }
     }
 
     func hide() {
