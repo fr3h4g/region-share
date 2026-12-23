@@ -1,0 +1,44 @@
+# Push a tag such as v1.0.1 to publish a release. Running this by hand from the Actions
+# tab makes a draft instead, which only people with write access can see.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Compare the tag with the app's version
+        run: |
+          version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but Resources/Info.plist says $version."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build the app, disk image and zip
+        run: ./build.sh --release
+      - name: Check the result
+        run: .github/check-release.sh
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          files=("build/Region-Share-$VERSION.dmg" "build/Region-Share-$VERSION.zip")
+          options=(--title "Region Share $VERSION" --notes-file .github/release-notes.md)
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" "${options[@]}" --verify-tag --generate-notes
+          else
+            gh release create "v$VERSION-draft-$GITHUB_RUN_NUMBER" "${files[@]}" "${options[@]}" --draft --target "$GITHUB_SHA"
+          fi

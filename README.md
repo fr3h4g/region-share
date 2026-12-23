@@ -31,7 +31,16 @@ Requires macOS 14 or later. Only tested on macOS 27 with Apple silicon.
 Without `--install` the app is left in `build/`. Turn on **Open at login** in Settings to have
 it ready after a restart. `swift Tools/make-icon.swift` redraws the icon.
 
-Requires Xcode. `./build.sh --release` makes the .dmg and .zip for Releases.
+Requires Xcode. 
+### Releasing
+
+GitHub builds every push. To publish a new version, raise both version numbers in
+`Resources/Info.plist`, commit, and push a tag with the same version:
+
+    git tag v1.0.1
+    git push origin main v1.0.1
+
+`./build.sh --release` makes the same .dmg and .zip on your own Mac.
 
 ## Use
 
