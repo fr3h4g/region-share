@@ -11,6 +11,18 @@ Share that monitor in Teams, Zoom, Meet or any other app that can share a screen
 - Save regions and switch between them
 - Keyboard shortcuts that work from any app
 
+## Install
+
+1. Download the zip from [Releases](https://github.com/fr3h4g/region-share/releases/latest),
+   open it and move **Region Share** to Applications.
+2. Open the app. macOS says it cannot verify it, because the app is not notarized by Apple.
+   Click **Done**, not Move to Trash.
+3. Go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
+
+macOS asks for Screen Recording permission again after each new version.
+
+Requires macOS 14 or later. Only tested on macOS 27 with Apple silicon.
+
 ## Build
 
     ./build.sh --install
@@ -19,7 +31,7 @@ Share that monitor in Teams, Zoom, Meet or any other app that can share a screen
 Without `--install` the app is left in `build/`. Turn on **Open at login** in Settings to have
 it ready after a restart. `swift Tools/make-icon.swift` redraws the icon.
 
-Requires Xcode and macOS 14 or later. Only tested on macOS 27 with Apple silicon.
+Requires Xcode. `./build.sh --release` makes the zip for Releases.
 
 ## Use
 
