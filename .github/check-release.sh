@@ -10,7 +10,7 @@ trap 'hdiutil detach -quiet "$folder/dmg" 2>/dev/null || true; rm -rf "$folder"'
 
 check_app() {
     codesign --verify --strict --all-architectures "$1"
-    lipo "$1/Contents/MacOS/RegionShare" -verify_arch arm64 x86_64
+    test "$(lipo -archs "$1/Contents/MacOS/RegionShare" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64"
     test -f "$1/Contents/Resources/AppIcon.icns"
 }
 

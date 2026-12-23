@@ -59,7 +59,7 @@ if [[ "${1:-}" == "--release" ]]; then
         exit 1
     fi
     draft="$contents.dmg"
-    trap 'hdiutil detach -quiet "$volume" 2>/dev/null; rm -rf "$contents" "$draft"' EXIT
+    trap 'hdiutil detach -quiet "$volume" 2>/dev/null || true; rm -rf "$contents" "$draft"' EXIT
     hdiutil create -quiet -volname "Region Share" -srcfolder "$contents" -fs HFS+ -size 20m -format UDRW "$draft"
     hdiutil attach -quiet -nobrowse -noautoopen "$draft"
     swift Tools/make-dmg-layout.swift "$volume"
