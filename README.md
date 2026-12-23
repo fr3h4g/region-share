@@ -13,8 +13,8 @@ Share that monitor in Teams, Zoom, Meet or any other app that can share a screen
 
 ## Install
 
-1. Download the zip from [Releases](https://github.com/fr3h4g/region-share/releases/latest),
-   open it and move **Region Share** to Applications.
+1. Download the .dmg from [Releases](https://github.com/fr3h4g/region-share/releases/latest),
+   open it and drag **Region Share** to Applications. The .zip has the same app.
 2. Open the app. macOS says it cannot verify it, because the app is not notarized by Apple.
    Click **Done**, not Move to Trash.
 3. Go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
@@ -31,7 +31,7 @@ Requires macOS 14 or later. Only tested on macOS 27 with Apple silicon.
 Without `--install` the app is left in `build/`. Turn on **Open at login** in Settings to have
 it ready after a restart. `swift Tools/make-icon.swift` redraws the icon.
 
-Requires Xcode. `./build.sh --release` makes the zip for Releases.
+Requires Xcode. `./build.sh --release` makes the .dmg and .zip for Releases.
 
 ## Use
 

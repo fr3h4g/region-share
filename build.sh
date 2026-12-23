@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds "build/Region Share.app".
 #   --install   moves it to /Applications
-#   --release   makes a zip for others: Apple silicon and Intel, without a personal certificate
+#   --release   makes a dmg and a zip for others: Apple silicon and Intel, without a personal certificate
 set -euo pipefail
 cd "$(dirname "$0")"
 export SDKROOT="${SDKROOT:-$(xcode-select -p)/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk}"
@@ -43,9 +43,16 @@ fi
 
 if [[ "${1:-}" == "--release" ]]; then
     version=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" Resources/Info.plist)
-    zip="build/Region-Share-$version.zip"
-    rm -f "$zip"
-    ditto -c -k --norsrc --keepParent "$app" "$zip"
-    rm -rf "$app"
-    echo "Packed $zip"
+    name="build/Region-Share-$version"
+    rm -f "$name.zip" "$name.dmg"
+    ditto -c -k --norsrc --keepParent "$app" "$name.zip"
+
+    # The disk image shows the app next to a link to Applications to drag it to.
+    contents=$(mktemp -d)
+    trap 'rm -rf "$contents"' EXIT
+    chmod 755 "$contents"  # mktemp makes it private, and the disk image keeps that
+    mv "$app" "$contents/"
+    ln -s /Applications "$contents/Applications"
+    hdiutil create -quiet -volname "Region Share" -srcfolder "$contents" -fs HFS+ -format UDZO "$name.dmg"
+    echo "Packed $name.dmg and $name.zip"
 fi
