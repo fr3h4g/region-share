@@ -53,6 +53,18 @@ if [[ "${1:-}" == "--release" ]]; then
     chmod 755 "$contents"  # mktemp makes it private, and the disk image keeps that
     mv "$app" "$contents/"
     ln -s /Applications "$contents/Applications"
-    hdiutil create -quiet -volname "Region Share" -srcfolder "$contents" -fs HFS+ -format UDZO "$name.dmg"
+    volume="/Volumes/Region Share"
+    if [[ -e "$volume" ]]; then
+        echo "Eject the Region Share disk image first." >&2
+        exit 1
+    fi
+    draft="$contents.dmg"
+    trap 'hdiutil detach -quiet "$volume" 2>/dev/null; rm -rf "$contents" "$draft"' EXIT
+    hdiutil create -quiet -volname "Region Share" -srcfolder "$contents" -fs HFS+ -size 20m -format UDRW "$draft"
+    hdiutil attach -quiet -nobrowse -noautoopen "$draft"
+    swift Tools/make-dmg-layout.swift "$volume"
+    rm -rf "$volume/.fseventsd"
+    hdiutil detach -quiet "$volume"
+    hdiutil convert -quiet "$draft" -format UDZO -o "$name.dmg"
     echo "Packed $name.dmg and $name.zip"
 fi
