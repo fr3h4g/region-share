@@ -22,7 +22,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         installMainMenu()
 
         let model = settings.model
-        model.onSharingChange = { [weak self] in self?.session.refresh() }
+        model.onSharingChange = { [weak self] in self?.session.settingsChanged() }
         model.onResolutionChange = { [weak self] in self?.session.applyOutputSize() }
         model.onShortcutsChange = { [weak self] in self?.registerShortcuts() }
         model.onRecording = { [weak self] in self?.hotKeys.isSuspended = $0 }
@@ -65,6 +65,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .starting:
             add("Starting…", nil, to: menu).isEnabled = false
         case .running:
+            if let app = session.autoPausedFor {
+                add("Paused while \(app.name) is in front", nil, to: menu).isEnabled = false
+            }
             add("Stop Sharing", #selector(stopSharing), to: menu, shortcut: Settings.shortcuts[Command.toggleSharing.rawValue])
             add(session.isPaused ? "Resume" : "Pause (Freeze Picture)", #selector(togglePause), to: menu, shortcut: Settings.shortcuts[Command.togglePause.rawValue])
         }

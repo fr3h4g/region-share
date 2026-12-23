@@ -10,6 +10,8 @@ final class RegionCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         var outputSize: CGSize
         var showsCursor: Bool
         var frameRate: Int
+        /// Bundle IDs of apps to leave out of the picture.
+        var hiddenApps: Set<String>
     }
 
     let layer = AVSampleBufferDisplayLayer()
@@ -21,7 +23,13 @@ final class RegionCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     private var isPaused = false
     private var heldBuffer: CMSampleBuffer?
     @MainActor private var stream: SCStream?
-    @MainActor private var displayID: CGDirectDisplayID?
+    /// What the current filter was built from.
+    @MainActor private var filtered: FilterKey?
+
+    private struct FilterKey: Equatable {
+        var displayID: CGDirectDisplayID
+        var hiddenProcesses: Set<pid_t>
+    }
 
     override init() {
         super.init()
@@ -30,22 +38,30 @@ final class RegionCapture: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     /// Starts the stream, or changes it in place if it is already running.
+    ///
+    /// ScreenCaptureKit hides running processes rather than bundle IDs, so the filter has to be
+    /// rebuilt with `recheckApps` after a hidden app may have been started.
     @MainActor
-    func show(_ source: Source) async throws {
+    func show(_ source: Source, recheckApps: Bool) async throws {
         if let stream {
-            if displayID != source.displayID {
-                try await stream.updateContentFilter(try await filter(for: source.displayID))
-                displayID = source.displayID
+            if recheckApps || filtered?.displayID != source.displayID {
+                let (filter, key) = try await filter(for: source)
+                if key != filtered {
+                    try await stream.updateContentFilter(filter)
+                    filtered = key
+                    // A frame held back during a pause may show an app that is hidden from now on.
+                    queue.sync { heldBuffer = nil }
+                }
             }
             try await stream.updateConfiguration(configuration(for: source))
             return
         }
-        let stream = SCStream(filter: try await filter(for: source.displayID),
-                              configuration: configuration(for: source), delegate: self)
+        let (filter, key) = try await filter(for: source)
+        let stream = SCStream(filter: filter, configuration: configuration(for: source), delegate: self)
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         try await stream.startCapture()
         self.stream = stream
-        displayID = source.displayID
+        filtered = key
     }
 
     /// Freezes the picture. Once this returns, no newer frame reaches the layer until resumed.
@@ -72,14 +88,17 @@ final class RegionCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         await layer.sampleBufferRenderer.flush(removingDisplayedImage: true)
     }
 
-    /// Everything on the display except this app's own frame and handles.
-    private func filter(for displayID: CGDirectDisplayID) async throws -> SCContentFilter {
+    /// Everything on the display except the hidden apps and this app's own frame and handles.
+    private func filter(for source: Source) async throws -> (SCContentFilter, FilterKey) {
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
-        guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
+        guard let display = content.displays.first(where: { $0.displayID == source.displayID }) else {
             throw AppError("The display containing the region is no longer available.")
         }
-        let own = content.applications.filter { $0.processID == getpid() }
-        return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+        let hidden = content.applications.filter {
+            $0.processID == getpid() || source.hiddenApps.contains($0.bundleIdentifier)
+        }
+        return (SCContentFilter(display: display, excludingApplications: hidden, exceptingWindows: []),
+                FilterKey(displayID: source.displayID, hiddenProcesses: Set(hidden.map(\.processID))))
     }
 
     private func configuration(for source: Source) -> SCStreamConfiguration {

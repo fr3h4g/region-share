@@ -11,7 +11,8 @@ enum Settings {
 
     static func registerDefaults() {
         defaults.register(defaults: ["outputHeight": 1080, "lockAspect": true, "showsCursor": true, "showsFrame": true,
-                                     "frameRate": 60, "startOnLaunch": false, "lockRegion": false])
+                                     "frameRate": 60, "startOnLaunch": false, "lockRegion": false,
+                                     "autoPause": true])
     }
 
     static var region: Region? {
@@ -52,6 +53,13 @@ enum Settings {
 
     static var frameRate: Int { max(defaults.integer(forKey: "frameRate"), 1) }
     static var startOnLaunch: Bool { defaults.bool(forKey: "startOnLaunch") }
+
+    static var privateApps: [PrivateApp] {
+        get { defaults.data(forKey: "privateApps").flatMap { try? JSONDecoder().decode([PrivateApp].self, from: $0) } ?? [] }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "privateApps") }
+    }
+
+    static var autoPause: Bool { defaults.bool(forKey: "autoPause") }
 
     static var outputSize: CGSize {
         let height = defaults.integer(forKey: "outputHeight")

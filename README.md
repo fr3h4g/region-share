@@ -38,7 +38,10 @@ orange until you resume. These shortcuts work from any app, and can be changed i
 | ⌃⌥⌘P | Pause or resume |
 | ⌃⌥⌘R | Choose region |
 
-**Settings…** has the virtual display's resolution and frame rate, the pointer, the outline, the
+**Private Apps** in Settings lists apps viewers must never see, such as a password manager. Their
+windows are left out of the picture, and sharing pauses by itself while one of them is in front.
+
+**Settings…** also has the virtual display's resolution and frame rate, the pointer, the outline, the
 16:9 lock, opening at login and sharing on launch. Saved regions can be renamed, deleted and
 given their own shortcuts there.
 

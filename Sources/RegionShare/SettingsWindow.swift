@@ -6,6 +6,7 @@ import SwiftUI
 final class SettingsModel: ObservableObject {
     @Published private(set) var shortcuts = Settings.shortcuts
     @Published private(set) var savedRegions = Settings.savedRegions
+    @Published private(set) var privateApps = Settings.privateApps
     @Published private(set) var loginStatus = SMAppService.mainApp.status
     @Published private(set) var loginProblem: String?
     @Published private(set) var recording: String?
@@ -26,6 +27,7 @@ final class SettingsModel: ObservableObject {
     func reload() {
         shortcuts = Settings.shortcuts
         savedRegions = Settings.savedRegions
+        privateApps = Settings.privateApps
         loginStatus = SMAppService.mainApp.status
     }
 
@@ -125,6 +127,40 @@ final class SettingsModel: ObservableObject {
     static func fieldID(_ command: Command) -> String { "command:" + command.rawValue }
     static func fieldID(region name: String) -> String { "region:" + name }
 
+    // MARK: Private apps
+
+    /// Running apps that can still be added.
+    var addableApps: [PrivateApp] {
+        NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular }
+            .compactMap { $0.bundleURL.flatMap(PrivateApp.init) }
+            .filter { app in !privateApps.contains { $0.bundleID == app.bundleID } }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    func addPrivateApp(_ app: PrivateApp) {
+        guard !privateApps.contains(where: { $0.bundleID == app.bundleID }) else { return }
+        Settings.privateApps.append(app)
+        reload()
+        onSharingChange()
+    }
+
+    func removePrivateApp(_ app: PrivateApp) {
+        Settings.privateApps.removeAll { $0.bundleID == app.bundleID }
+        reload()
+        onSharingChange()
+    }
+
+    func choosePrivateApps() {
+        let panel = NSOpenPanel()
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.applicationBundle]
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        guard panel.runModal() == .OK else { return }
+        panel.urls.compactMap(PrivateApp.init).forEach(addPrivateApp)
+    }
+
     // MARK: Saved regions
 
     /// Returns false if the name is empty or taken.
@@ -146,7 +182,7 @@ final class SettingsModel: ObservableObject {
 }
 
 struct SettingsView: View {
-    enum Tab { case general, shortcuts, regions }
+    enum Tab { case general, shortcuts, regions, privateApps }
 
     @ObservedObject var model: SettingsModel
     @State var tab = Tab.general
@@ -159,6 +195,8 @@ struct SettingsView: View {
                 .tabItem { Label("Shortcuts", systemImage: "keyboard") }.tag(Tab.shortcuts)
             RegionSettings(model: model)
                 .tabItem { Label("Saved Regions", systemImage: "rectangle.dashed") }.tag(Tab.regions)
+            PrivateAppSettings(model: model)
+                .tabItem { Label("Private Apps", systemImage: "eye.slash") }.tag(Tab.privateApps)
         }
         .padding(.top, 12)
         .frame(width: 520, height: 525)
@@ -261,6 +299,49 @@ private struct RegionSettings: View {
             }
             .formStyle(.grouped)
         }
+    }
+}
+
+private struct PrivateAppSettings: View {
+    @ObservedObject var model: SettingsModel
+    @AppStorage("autoPause") private var autoPause = true
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Pause while a private app is in front", isOn: $autoPause)
+                    .onChange(of: autoPause) { model.onSharingChange() }
+            } footer: {
+                Text("Sharing resumes when you switch to another app.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Section {
+                ForEach(model.privateApps, id: \.bundleID) { app in
+                    HStack {
+                        Image(nsImage: app.icon).resizable().frame(width: 24, height: 24)
+                        Text(app.name)
+                        Spacer()
+                        Button("Remove \(app.name)", systemImage: "trash", role: .destructive) { model.removePrivateApp(app) }
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                    }
+                }
+                Menu("Add App") {
+                    ForEach(model.addableApps, id: \.bundleID) { app in
+                        Button(app.name) { model.addPrivateApp(app) }
+                    }
+                    Divider()
+                    Button("Other…") { model.choosePrivateApps() }
+                }
+                .fixedSize()
+            } header: {
+                Text("Private apps")
+            } footer: {
+                Text("Viewers never see these apps’ windows, even when sharing is not paused. They see what is behind them instead.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

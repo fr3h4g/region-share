@@ -7,7 +7,13 @@ final class ShareSession {
     enum State { case idle, starting, running }
 
     private(set) var state = State.idle { didSet { onChange?() } }
-    private(set) var isPaused = false { didSet { onChange?() } }
+    /// Whether viewers see a frozen picture, for either reason below.
+    var isPaused: Bool { isPausedByUser || autoPausedFor != nil }
+    /// The private app that caused an automatic pause.
+    private(set) var autoPausedFor: PrivateApp?
+    private var isPausedByUser = false
+    /// Set when the user resumes while a private app is still in front.
+    private var resumedDespite: PrivateApp?
     private(set) var region: Region? = Settings.region
     var onChange: (() -> Void)?
     var onError: ((Error) -> Void)?
@@ -21,12 +27,15 @@ final class ShareSession {
     private lazy var mirror = MirrorWindow(layer: capture.layer)
     private let frame = RegionFrame()
     private var shown: RegionCapture.Source?
+    private let watcher = AppWatcher()
     private var isUpdating = false
+    private var needsAppCheck = false
     private var failureWhileStarting: Error?
 
     init() {
         frame.onMove = { [weak self] in self?.moveRegion(to: $0) }
         frame.onResize = { [weak self] in self?.resizeRegion(to: $0) }
+        watcher.onChange = { [weak self] in self?.updateAutoPause() }
         capture.onUnexpectedStop = { [weak self] in self?.captureStopped($0) }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
                                                object: nil, queue: .main) { [weak self] _ in
@@ -46,7 +55,7 @@ final class ShareSession {
                 updateFrame()
                 // Capture starts before the virtual display exists because ScreenCaptureKit stalls
                 // for several seconds after a display is added. A running stream is unaffected.
-                try await capture.show(source)
+                try await capture.show(source, recheckApps: true)
                 shown = source
 
                 let size = Settings.outputSize
@@ -58,6 +67,7 @@ final class ShareSession {
                 mirror.cover(try await display.select(size: size))
                 if let failureWhileStarting { throw failureWhileStarting }
                 state = .running
+                updateAutoPause()
                 refresh()
             } catch {
                 await tearDown()
@@ -74,15 +84,54 @@ final class ShareSession {
     /// Freezes what viewers see, for as long as something private is on screen.
     func setPaused(_ paused: Bool) {
         guard state == .running, paused != isPaused else { return }
-        capture.setPaused(paused)
-        frame.isPaused = paused
-        isPaused = paused
+        isPausedByUser = paused
+        if !paused {
+            resumedDespite = autoPausedFor
+            autoPausedFor = nil
+            needsAppCheck = true
+        }
+        applyPause()
+        refresh()
+    }
+
+    private func applyPause() {
+        capture.setPaused(isPaused)
+        frame.isPaused = isPaused
+        onChange?()
+    }
+
+    /// Pauses at once when a private app comes to the front. Resuming waits until the capture
+    /// is known to leave that app out, since its window may still be on screen.
+    private func updateAutoPause() {
+        guard state == .running else { return }
+        let active = Settings.autoPause ? watcher.active(among: Settings.privateApps) : nil
+        if active != resumedDespite { resumedDespite = nil }
+        if let active, active != resumedDespite {
+            guard active != autoPausedFor else { return }
+            autoPausedFor = active
+            applyPause()
+            needsAppCheck = true
+            refresh()
+        } else if autoPausedFor != nil {
+            needsAppCheck = true
+            refresh()
+        }
+    }
+
+    private func finishAutoPause() {
+        guard state == .running, autoPausedFor != nil,
+              !Settings.autoPause || watcher.active(among: Settings.privateApps) == nil else { return }
+        autoPausedFor = nil
+        applyPause()
     }
 
     private func tearDown() async {
         await capture.stop()
         frame.isPaused = false
-        isPaused = false
+        isPausedByUser = false
+        autoPausedFor = nil
+        resumedDespite = nil
+        needsAppCheck = false
         frame.hide()
         mirror.orderOut(nil)
         display = nil
@@ -99,6 +148,12 @@ final class ShareSession {
         onChange?()
     }
 
+    func settingsChanged() {
+        needsAppCheck = true
+        updateAutoPause()
+        refresh()
+    }
+
     /// Applies the current region and settings to a running session.
     func refresh() {
         guard state == .running else { return }
@@ -108,9 +163,11 @@ final class ShareSession {
         // Dragging produces changes faster than the stream accepts them, so apply only the latest.
         Task {
             defer { isUpdating = false }
-            while state == .running, let source = currentSource(), source != shown {
+            while state == .running, let source = currentSource(), source != shown || needsAppCheck {
+                let recheckApps = needsAppCheck
+                needsAppCheck = false
                 do {
-                    try await capture.show(source)
+                    try await capture.show(source, recheckApps: recheckApps)
                     shown = source
                 } catch {
                     guard state == .running else { return }
@@ -118,6 +175,7 @@ final class ShareSession {
                     onError?(error)
                 }
             }
+            finishAutoPause()
         }
     }
 
@@ -162,7 +220,8 @@ final class ShareSession {
     private func currentSource() -> RegionCapture.Source? {
         guard let region, let screen = region.screen else { return nil }
         return .init(displayID: screen.displayID, rect: region.rect, scale: screen.backingScaleFactor,
-                     outputSize: Settings.outputSize, showsCursor: Settings.showsCursor, frameRate: Settings.frameRate)
+                     outputSize: Settings.outputSize, showsCursor: Settings.showsCursor, frameRate: Settings.frameRate,
+                     hiddenApps: Set(Settings.privateApps.map(\.bundleID)))
     }
 
     private func updateFrame() {
