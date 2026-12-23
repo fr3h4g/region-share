@@ -4,6 +4,8 @@ import AppKit
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let session = ShareSession()
     private let picker = RegionPicker()
+    private static let requestPermissionArgument = "--request-permission"
+
     private var statusItem: NSStatusItem!
     private let hotKeys = HotKeys()
     private let settings = SettingsWindow()
@@ -29,7 +31,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.isRegistered = { [weak self] in self?.hotKeys.isRegistered($0) ?? false }
         registerShortcuts()
 
-        if session.region != nil, Settings.startOnLaunch || CommandLine.arguments.contains("--start") {
+        if CommandLine.arguments.contains(Self.requestPermissionArgument) {
+            // macOS shows its own prompt, and offers to reopen the app once allowed.
+            CGRequestScreenCaptureAccess()
+        } else if session.region != nil, Settings.startOnLaunch || CommandLine.arguments.contains("--start") {
             startSharing()
         } else if session.region == nil {
             chooseRegion()
@@ -254,6 +259,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func hasPermission() -> Bool {
         if CGPreflightScreenCaptureAccess() { return true }
+        // Choosing a region takes permission, so with a saved one it was given earlier.
+        if session.region != nil {
+            askToResetPermission()
+        } else {
+            askForPermission()
+        }
+        return false
+    }
+
+    private func askForPermission() {
         // The first request shows the system prompt and adds the app to the list in System Settings.
         CGRequestScreenCaptureAccess()
         let alert = NSAlert()
@@ -262,10 +277,56 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         alert.addButton(withTitle: "Open System Settings")
         alert.addButton(withTitle: "Cancel")
         NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn {
-            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+        if alert.runModal() == .alertFirstButtonReturn { openPermissionSettings() }
+    }
+
+    /// Without a Developer ID, every version is a different app to macOS. The permission of the
+    /// previous version then stays in System Settings, switched on but without effect.
+    private func askToResetPermission() {
+        let alert = NSAlert()
+        alert.messageText = "Region Share needs Screen Recording permission again"
+        alert.informativeText = "This happens after an update, even if the switch in System Settings is still on: it belongs to the previous version.\n\nReset clears the old permission and reopens the app, so macOS can ask again."
+        alert.addButton(withTitle: "Reset and Reopen")
+        alert.addButton(withTitle: "Open System Settings")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        switch alert.runModal() {
+        case .alertFirstButtonReturn: resetPermission()
+        case .alertSecondButtonReturn: openPermissionSettings()
+        default: break
         }
-        return false
+    }
+
+    private func resetPermission() {
+        let tccutil = Process()
+        tccutil.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        tccutil.arguments = ["reset", "ScreenCapture", Bundle.main.bundleIdentifier ?? ""]
+        do {
+            try tccutil.run()
+            tccutil.waitUntilExit()
+            guard tccutil.terminationStatus == 0 else { throw AppError("tccutil returned \(tccutil.terminationStatus)") }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = "The old permission could not be cleared"
+            alert.informativeText = "In System Settings, select Region Share in the Screen & System Audio Recording list, remove it with the – button, and open the app again."
+            alert.addButton(withTitle: "Open System Settings")
+            alert.runModal()
+            return openPermissionSettings()
+        }
+
+        // macOS only asks once per launch, so the request has to come from a new one.
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        configuration.arguments = [Self.requestPermissionArgument]
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, error in
+            DispatchQueue.main.async {
+                if let error { NSAlert(error: error).runModal() } else { NSApp.terminate(nil) }
+            }
+        }
+    }
+
+    private func openPermissionSettings() {
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
     }
 
     private func show(_ error: Error) {

@@ -19,7 +19,10 @@ Share that monitor in Teams, Zoom, Meet or any other app that can share a screen
    Click **Done**, not Move to Trash.
 3. Go to System Settings › Privacy & Security, scroll down and click **Open Anyway**.
 
-macOS asks for Screen Recording permission again after each new version.
+**After an update**, macOS needs the Screen Recording permission again, even though the switch in
+System Settings still looks on: it belongs to the previous version. Click **Reset and Reopen** when
+the app asks, and allow it again. To do it by hand, remove Region Share from the list with the
+**–** button, or run `tccutil reset ScreenCapture local.regionshare`, and open the app again.
 
 Requires macOS 14 or later. Only tested on macOS 27 with Apple silicon.
 
