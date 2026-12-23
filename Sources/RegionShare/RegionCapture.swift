@@ -9,6 +9,7 @@ final class RegionCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         var scale: CGFloat
         var outputSize: CGSize
         var showsCursor: Bool
+        var frameRate: Int
     }
 
     let layer = AVSampleBufferDisplayLayer()
@@ -92,7 +93,7 @@ final class RegionCapture: NSObject, SCStreamOutput, SCStreamDelegate {
         config.height = Int((native.height * shrink).rounded())
         config.scalesToFit = true
         config.showsCursor = source.showsCursor
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 60)
+        config.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(source.frameRate))
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.colorSpaceName = CGColorSpace.sRGB
         return config

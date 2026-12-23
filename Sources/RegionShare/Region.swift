@@ -40,6 +40,7 @@ struct Region: Codable, Equatable {
 struct SavedRegion: Codable, Equatable {
     var name: String
     var region: Region
+    var shortcut: Shortcut?
 }
 
 extension NSScreen {

@@ -8,7 +8,7 @@ Share that monitor in Teams, Zoom, Meet or any other app that can share a screen
     ./build.sh --install
     open "/Applications/Region Share.app"
 
-Without `--install` the app is left in `build/`. Turn on **Open at Login** in its menu to have
+Without `--install` the app is left in `build/`. Turn on **Open at login** in Settings to have
 it ready after a restart. `swift Tools/make-icon.swift` redraws the icon.
 
 Requires macOS 14 and Xcode.
@@ -29,7 +29,7 @@ region switches to it, or starts sharing it if nothing is shared. Regions belong
 and are greyed out while it is disconnected.
 
 **Pause** freezes the picture for viewers while you open something private; the outline turns
-orange until you resume. These shortcuts work from any app:
+orange until you resume. These shortcuts work from any app, and can be changed in Settings:
 
 | Shortcut | Action |
 | --- | --- |
@@ -37,7 +37,11 @@ orange until you resume. These shortcuts work from any app:
 | ⌃⌥⌘P | Pause or resume |
 | ⌃⌥⌘R | Choose region |
 
-`--start` as a launch argument starts sharing the last region immediately.
+**Settings…** has the virtual display's resolution and frame rate, the pointer, the outline, the
+16:9 lock, opening at login and sharing on launch. Saved regions can be renamed, deleted and
+given their own shortcuts there.
+
+`--start` as a launch argument also starts sharing the last region immediately.
 
 ## Good to know
 

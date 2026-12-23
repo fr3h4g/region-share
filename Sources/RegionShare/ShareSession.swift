@@ -159,7 +159,7 @@ final class ShareSession {
     private func currentSource() -> RegionCapture.Source? {
         guard let region, let screen = region.screen else { return nil }
         return .init(displayID: screen.displayID, rect: region.rect, scale: screen.backingScaleFactor,
-                     outputSize: Settings.outputSize, showsCursor: Settings.showsCursor)
+                     outputSize: Settings.outputSize, showsCursor: Settings.showsCursor, frameRate: Settings.frameRate)
     }
 
     private func updateFrame() {

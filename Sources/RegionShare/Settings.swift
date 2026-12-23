@@ -5,10 +5,13 @@ enum Settings {
     static let outputSizes = [CGSize(width: 1280, height: 720), CGSize(width: 1920, height: 1080),
                               CGSize(width: 2560, height: 1440), CGSize(width: 3840, height: 2160)]
 
+    static let frameRates = [15, 30, 60]
+
     private static let defaults = UserDefaults.standard
 
     static func registerDefaults() {
-        defaults.register(defaults: ["outputHeight": 1080, "lockAspect": true, "showsCursor": true, "showsFrame": true])
+        defaults.register(defaults: ["outputHeight": 1080, "lockAspect": true, "showsCursor": true, "showsFrame": true,
+                                     "frameRate": 60, "startOnLaunch": false])
     }
 
     static var region: Region? {
@@ -23,38 +26,41 @@ enum Settings {
 
     /// Saving under an existing name replaces that region and keeps its place in the list.
     static func save(_ region: Region, as name: String) {
-        let saved = SavedRegion(name: name, region: region)
-        if let index = savedRegions.firstIndex(where: { $0.name == name }) {
-            savedRegions[index] = saved
+        if savedRegions.contains(where: { $0.name == name }) {
+            updateSavedRegion(named: name) { $0.region = region }
         } else {
-            savedRegions.append(saved)
+            savedRegions.append(SavedRegion(name: name, region: region))
         }
+    }
+
+    static func updateSavedRegion(named name: String, _ change: (inout SavedRegion) -> Void) {
+        guard let index = savedRegions.firstIndex(where: { $0.name == name }) else { return }
+        change(&savedRegions[index])
     }
 
     static func removeSavedRegion(named name: String) {
         savedRegions.removeAll { $0.name == name }
     }
 
+    static let defaultShortcuts = Dictionary(uniqueKeysWithValues: Command.allCases.map { ($0.rawValue, $0.defaultShortcut) })
+
+    /// Keyed by `Command.rawValue`. A command that is missing has no shortcut.
+    static var shortcuts: [String: Shortcut] {
+        get { defaults.data(forKey: "shortcuts").flatMap { try? JSONDecoder().decode([String: Shortcut].self, from: $0) } ?? defaultShortcuts }
+        set { defaults.set(try? JSONEncoder().encode(newValue), forKey: "shortcuts") }
+    }
+
+    static var frameRate: Int { max(defaults.integer(forKey: "frameRate"), 1) }
+    static var startOnLaunch: Bool { defaults.bool(forKey: "startOnLaunch") }
+
     static var outputSize: CGSize {
-        get {
-            let height = defaults.integer(forKey: "outputHeight")
-            return outputSizes.first { Int($0.height) == height } ?? outputSizes[1]
-        }
-        set { defaults.set(Int(newValue.height), forKey: "outputHeight") }
+        let height = defaults.integer(forKey: "outputHeight")
+        return outputSizes.first { Int($0.height) == height } ?? outputSizes[1]
     }
 
-    static var lockAspect: Bool {
-        get { defaults.bool(forKey: "lockAspect") }
-        set { defaults.set(newValue, forKey: "lockAspect") }
-    }
+    static var lockAspect: Bool { defaults.bool(forKey: "lockAspect") }
 
-    static var showsCursor: Bool {
-        get { defaults.bool(forKey: "showsCursor") }
-        set { defaults.set(newValue, forKey: "showsCursor") }
-    }
+    static var showsCursor: Bool { defaults.bool(forKey: "showsCursor") }
 
-    static var showsFrame: Bool {
-        get { defaults.bool(forKey: "showsFrame") }
-        set { defaults.set(newValue, forKey: "showsFrame") }
-    }
+    static var showsFrame: Bool { defaults.bool(forKey: "showsFrame") }
 }
