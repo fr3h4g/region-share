@@ -1,0 +1,48 @@
+# Region Share
+
+A macOS menu bar app that adds a virtual monitor showing a chosen part of your screen.
+Share that monitor in Teams, Zoom, Meet or any other app that can share a screen.
+
+## Build
+
+    ./build.sh --install
+    open "/Applications/Region Share.app"
+
+Without `--install` the app is left in `build/`. Turn on **Open at Login** in its menu to have
+it ready after a restart. `swift Tools/make-icon.swift` redraws the icon.
+
+Requires macOS 14 and Xcode.
+
+## Use
+
+1. On first launch, allow Region Share under System Settings › Privacy & Security ›
+   Screen & System Audio Recording, then quit and reopen it.
+2. Click the menu bar icon, pick **Choose Region…** and drag over the area to share.
+3. In Teams, choose Share › Screen and pick the "Region Share" screen
+   (some versions only number the screens; look for the preview showing your region).
+
+Drag the red tab to move the region and the red corner to resize it, also while sharing.
+Viewers do not see the outline. Stop sharing or quit to remove the virtual monitor.
+
+To reuse a region, choose **Saved Regions › Save Current Region…** and name it. Picking a saved
+region switches to it, or starts sharing it if nothing is shared. Regions belong to one display
+and are greyed out while it is disconnected.
+
+**Pause** freezes the picture for viewers while you open something private; the outline turns
+orange until you resume. These shortcuts work from any app:
+
+| Shortcut | Action |
+| --- | --- |
+| ⌃⌥⌘S | Start or stop sharing |
+| ⌃⌥⌘P | Pause or resume |
+| ⌃⌥⌘R | Choose region |
+
+`--start` as a launch argument starts sharing the last region immediately.
+
+## Good to know
+
+- The virtual monitor is created with private CoreGraphics classes (`CGVirtualDisplay`).
+  A macOS update could break them, and they are not allowed in the Mac App Store.
+- The monitor sits diagonally off the bottom-right corner of the rightmost screen, so the
+  pointer rarely ends up there. Anything on it is covered by the shared region.
+- Set another signing certificate with `SIGN_IDENTITY=... ./build.sh`.
